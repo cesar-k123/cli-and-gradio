@@ -1,25 +1,33 @@
-from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 import gradio as gr
+from transformers import pipeline
 
-
-#uncomment to download model
-#from transformers import pipeline
-#model = pipeline(
-#    "summarization",
-#    model="sshleifer/distilbart-cnn-12-6",
-#    revision="a4f8f3e",
-#)
-
-#load model and tokenizer from disk
-model = AutoModelForSeq2SeqLM.from_pretrained("summarizeApp")
-tokenizer = AutoTokenizer.from_pretrained("summarizeApp")
+# Initialize the summarization pipeline
+model = pipeline(
+    "summarization",
+    model="sshleifer/distilbart-cnn-12-6",
+    revision="a4f8f3e",
+)
 
 def predict(prompt):
-    input_ids = tokenizer.encode(prompt, return_tensors="pt")
-    outputs = model.generate(input_ids)
-    decoded = tokenizer.decode(outputs[0], skip_special_tokens=True)
-    return decoded
+    if not prompt or len(prompt.strip()) < 10:
+        return "Please enter a longer text to summarize (at least 10 characters)"
+    
+    # Generate summary using the pipeline
+    result = model(prompt, max_length=400, min_length=30, do_sample=False)
+    return result[0]['summary_text']
 
-# create an interface for the model
-with gr.Interface(predict, "textbox", "text") as interface:
-    interface.launch()
+# Create an interface for the model
+demo = gr.Interface(
+    fn=predict,
+    inputs=gr.Textbox(
+        lines=8,
+        label="Text to Summarize",
+        placeholder="Enter your text here (minimum 10 characters)..."
+    ),
+    outputs=gr.Textbox(label="Summary"),
+    title="Text Summarization",
+    description="This app uses DistilBART-CNN to create concise summaries of longer texts."
+)
+
+if __name__ == "__main__":
+    demo.launch()
